@@ -1,0 +1,8 @@
+{
+  "appId": "com.whalesync.multistrategy",
+  "appName": "WhaleSync Mobile",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>WhaleSync Mobile — Multi-Strategy Crypto Trading App</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      background: #070b14;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      padding-bottom: 76px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .card {
+      background: linear-gradient(180deg, rgba(16, 25, 46, 0.94) 0%, rgba(10, 16, 30, 0.98) 100%);
+      border: 1px solid rgba(51, 74, 118, 0.45);
+    }
+    .pulse-dot { animation: pulseDot 1.8s infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #263554; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Toast -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm space-y-2 pointer-events-none"></div>
+
+  <!-- Mobile App Top Bar -->
+  <header class="sticky top-0 z-30 bg-[#070b14]/95 backdrop-blur-md border-b border-slate-800/80 px-3.5 py-2.5">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <i data-lucide="cpu" class="w-4 h-4 text-slate-950"></i>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-white leading-tight">WhaleSync <span class="text-cyan-400">Mobile</span></div>
+          <div class="flex items-center gap-1.5 text-[10px] text-emerald-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+            <span id="liveFeedText">Connecting Live...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="autoBotBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+          BOT: ON
+        </button>
+        <button id="walletBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 flex items-center gap-1">
+          <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+          <span id="walletBtnText">Wallet</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Mobile Container -->
+  <main class="max-w-lg mx-auto px-3.5 pt-3.5 space-y-3.5">
+
+    <!-- TAB 1: HOME / CONFLUENCE RADAR -->
+    <section id="tab-home" class="app-tab space-y-3.5">
+      <!-- Equity & Net Profit Card -->
+      <div class="card rounded-2xl p-4">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Portfolio Equity (1% Risk / Trade)</span>
+          <span id="shieldBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">Risk-Shield ≤5x</span>
+        </div>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="equityDisplay" class="text-2xl font-extrabold font-mono text-white">$10,000.00</span>
+          <span id="netPnlDisplay" class="text-sm font-bold font-mono text-emerald-400">+$0.00</span>
+        </div>
+        <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 grid grid-cols-3 gap-2 text-[11px]">
+          <div>
+            <div class="text-slate-400">Free Margin</div>
+            <div id="freeMarginDisplay" class="font-mono font-bold text-slate-200">$10,000.00</div>
+          </div>
+          <div>
+            <div class="text-slate-400">All Charges</div>
+            <div id="chargesDisplay" class="font-mono font-bold text-rose-300">-$0.00</div>
+          </div>
+          <div class="text-right">
+            <div class="text-slate-400">Win Rate</div>
+            <div id="winRateDisplay" class="font-mono font-bold text-cyan-300">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="scanSignalBtn" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          Trigger Multi-Signal
+        </button>
+        <button id="exitAllBtn" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/35 flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          Close All Positions
+        </button>
+      </div>
+
+      <!-- Multi-Strategy Live Market Confluence Cards -->
+      <div class="card rounded-2xl p-3.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Coin Confluence Radar</h2>
+          <span class="text-[10px] font-mono text-cyan-300" id="activeStratCountLabel">4 Strategies Active</span>
+        </div>
+        <div id="coinRadarList" class="space-y-2"></div>
+      </div>
+
+      <!-- Equity Chart -->
+      <div class="card rounded-2xl p-3.5">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">True Net Equity Curve</h2>
+          <span class="text-[10px] font-mono text-slate-400" id="exchangeTag">Binance Futures</span>
+        </div>
+        <div class="relative h-44 w-full">
+          <canvas id="mobileEquityChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MULTI-STRATEGY ENGINE -->
+    <section id="tab-strategies" class="app-tab hidden space-y-3.5">
+      <div class="card rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-sm font-bold text-white">Multi-Strategy Confluence Engine</h2>
+          <select id="minConfluenceSelect" class="bg-slate-900 border border-cyan-500/40 rounded-lg px-2 py-1 text-[11px] font-semibold text-cyan-300">
+            <option value="1">1+ Strategy (Fast)</option>
+            <option value="2" selected>2+ Agree (Balanced)</option>
+            <option value="3">3+ Agree (Strict Safe)</option>
+          </select>
+        </div>
+        <p class="text-[11px] text-slate-400">Toggle strategies ON/OFF. Bot only enters when your minimum number of active strategies agree on the same coin &amp; direction.</p>
+      </div>
+
+      <!-- Strategy Cards -->
+      <div id="strategyCardsContainer" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 3: ACTIVE POSITIONS & PNL LEDGER -->
+    <section id="tab-trades" class="app-tab hidden space-y-3.5">
+      <div class="card rounded-2xl p-3.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-white">Active Positions (<span id="openCountLabel">0</span>)</h2>
+          <span class="text-[10px] text-emerald-300 font-mono">SL -15% • Partial TP +30%</span>
+        </div>
+        <div id="openPositionsList" class="space-y-2.5"></div>
+      </div>
+
+      <div class="card rounded-2xl p-3.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-white">Closed Trades (<span id="closedCountLabel">0</span>)</h2>
+          <button id="exportCsvBtn" type="button" class="text-[11px] font-semibold text-cyan-300 hover:underline">Export CSV</button>
+        </div>
+        <div id="closedHistoryList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RISK-SHIELD, EXCHANGE FEES & WALLET -->
+    <section id="tab-settings" class="app-tab hidden space-y-3.5">
+      <!-- Risk Shield Settings -->
+      <div class="card rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+          Risk-Shield &amp; Leverage Controls
+        </h2>
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <button id="presetBeginnerBtn" type="button" class="py-2 rounded-xl font-bold bg-emerald-500 text-slate-950">Beginner (Max 5x)</button>
+          <button id="presetProBtn" type="button" class="py-2 rounded-xl font-semibold bg-slate-800 text-amber-300 border border-amber-500/30">Pro (Max 20x)</button>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+            <label for="cfgRiskPct" class="text-slate-300">Portfolio Risk / Trade (%)</label>
+            <input id="cfgRiskPct" type="number" min="0.25" max="5" step="0.25" value="1" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono text-right text-cyan-300 font-bold" />
+          </div>
+          <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+            <label for="cfgMaxLev" class="text-slate-300">Max Leverage Cap (≤20x)</label>
+            <input id="cfgMaxLev" type="number" min="1" max="20" step="1" value="5" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono text-right text-amber-300 font-bold" />
+          </div>
+          <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+            <label for="cfgSlPct" class="text-slate-300">Hard Stop-Loss (ROE %)</label>
+            <input id="cfgSlPct" type="number" min="5" max="80" step="5" value="15" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono text-right text-rose-400 font-bold" />
+          </div>
+          <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+            <label for="cfgTpPct" class="text-slate-300">Take-Profit (ROE %)</label>
+            <input id="cfgTpPct" type="number" min="15" max="300" step="5" value="60" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono text-right text-emerald-400 font-bold" />
+          </div>
+          <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+            <label for="cfgDailyStop" class="text-slate-300">Daily Loss Kill-Switch (%)</label>
+            <input id="cfgDailyStop" type="number" min="1" max="10" step="0.5" value="3" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono text-right text-rose-300 font-bold" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Exchange Fee Profile -->
+      <div class="card rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="receipt" class="w-4 h-4 text-cyan-400"></i>
+          Exchange Fee Deduction
+        </h2>
+        <select id="cfgExchangeSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-cyan-300">
+          <option value="binance">Binance USD-M Futures (0.05% Taker + 0.02% Slip)</option>
+          <option value="binance_bnb">Binance BNB Discount (0.045% Taker + 0.02% Slip)</option>
+          <option value="bybit">Bybit Perpetuals (0.055% Taker + 0.02% Slip)</option>
+          <option value="hyperliquid">Hyperliquid Perps (0.045% Taker + 0.03% Slip)</option>
+          <option value="delta_in">Delta Exchange India (0.05% + 18% GST)</option>
+          <option value="metamask_dex">MetaMask DEX (0.06% + $0.35 Gas/tx)</option>
+        </select>
+        <div class="flex items-center justify-between text-xs text-slate-400 bg-slate-900/70 rounded-xl p-2.5">
+          <span>MetaMask Wallet Status:</span>
+          <span id="settingsWalletStatus" class="font-mono text-amber-300">Not Connected</span>
+        </div>
+        <button id="resetAppBtn" type="button" class="w-full py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+          Reset Paper Balance ($10,000) &amp; History
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Mobile Tab Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#080d1a]/95 backdrop-blur-md border-t border-slate-800/90 px-2 py-1.5">
+    <div class="max-w-lg mx-auto grid grid-cols-4 gap-1">
+      <button data-nav="home" type="button" class="nav-btn flex flex-col items-center py-1 rounded-xl text-cyan-400 bg-cyan-500/10">
+        <i data-lucide="radar" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Radar</span>
+      </button>
+      <button data-nav="strategies" type="button" class="nav-btn flex flex-col items-center py-1 rounded-xl text-slate-400">
+        <i data-lucide="sliders" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Strategies</span>
+      </button>
+      <button data-nav="trades" type="button" class="nav-btn flex flex-col items-center py-1 rounded-xl text-slate-400 relative">
+        <i data-lucide="layers" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Trades</span>
+        <span id="navPosBadge" class="hidden absolute top-0.5 right-3.5 text-[9px] font-bold px-1.5 rounded-full bg-cyan-500 text-slate-950">0</span>
+      </button>
+      <button data-nav="settings" type="button" class="nav-btn flex flex-col items-center py-1 rounded-xl text-slate-400">
+        <i data-lucide="shield" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Shield</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Wallet Modal -->
+  <div id="walletModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-3">
+    <div class="card rounded-2xl w-full max-w-sm p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">MetaMask Mobile Wallet</h3>
+        <button id="closeWalletModal" type="button" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="rounded-xl bg-slate-900 p-3 text-xs space-y-1.5">
+        <div class="flex justify-between"><span class="text-slate-400">Address:</span><span id="wmAddr" class="font-mono text-white">Not connected</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Balance:</span><span id="wmBal" class="font-mono font-bold text-amber-300">0.0000 ETH ($0.00)</span></div>
+      </div>
+      <button id="connectRealWalletBtn" type="button" class="w-full py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950">Connect MetaMask Browser</button>
+      <button id="connectDemoWalletBtn" type="button" class="w-full py-2 rounded-xl text-xs font-semibold bg-slate-800 text-amber-200 border border-amber-500/30">Connect Demo Wallet (Test)</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const STORAGE_KEY = 'whalesync_mobile_multi_v1';
+
+      const EXCHANGES = {
+        binance:      { name: 'Binance Futures',  feePct: 0.05,  slipPct: 0.02, gstPct: 0,  gasUsd: 0 },
+        binance_bnb:  { name: 'Binance (-10% BNB)', feePct: 0.045, slipPct: 0.02, gstPct: 0,  gasUsd: 0 },
+        bybit:        { name: 'Bybit Perps',      feePct: 0.055, slipPct: 0.02, gstPct: 0,  gasUsd: 0 },
+        hyperliquid:  { name: 'Hyperliquid',      feePct: 0.045, slipPct: 0.03, gstPct: 0,  gasUsd: 0 },
+        delta_in:     { name: 'Delta India +GST', feePct: 0.05,  slipPct: 0.03, gstPct: 18, gasUsd: 0 },
+        metamask_dex: { name: 'MetaMask DEX',     feePct: 0.06,  slipPct: 0.05, gstPct: 0,  gasUsd: 0.35 }
+      };
+
+      const state = {
+        activeTab: 'home',
+        autoBot: true,
+        liveConnected: false,
+        equity: 10000,
+        initialEquity: 10000,
+        riskPct: 1.0,
+        maxLeverage: 5,
+        slPct: 15,
+        tpPct: 60,
+        dailyStopPct: 3.0,
+        minConfluence: 2,
+        exchangeId: 'binance',
+        wallet: { connected: false, demo: false, address: null, eth: 0, usd: 0 },
+        coins: [
+          { symbol: 'BTC', price: 96420, prev: 96420, history: [96200, 96280, 96310, 96390, 96420], whaleLongs: 2, whaleShorts: 0 },
+          { symbol: 'ETH', price: 3425,  prev: 3425,  history: [3410, 3415, 3418, 3422, 3425],       whaleLongs: 1, whaleShorts: 0 },
+          { symbol: 'SOL', price: 214.8, prev: 214.8, history: [212.5, 213.2, 214.0, 214.4, 214.8],  whaleLongs: 2, whaleShorts: 0 },
+          { symbol: 'ARB', price: 1.14,  prev: 1.14,  history: [1.13, 1.135, 1.138, 1.142, 1.14],    whaleLongs: 0, whaleShorts: 1 },
+          { symbol: 'SUI', price: 4.32,  prev: 4.32,  history: [4.25, 4.28, 4.30, 4.31, 4.32],       whaleLongs: 1, whaleShorts: 0 }
+        ],
+        strategies: [
+          { id: 'whale',    name: '1. Whale Consensus Copy',   desc: 'Enters when tracked whales converge cleanly on one side; exits when whales exit.', enabled: true,  trades: 0, wins: 0, pnl: 0, badge: 'ON-CHAIN' },
+          { id: 'ema',      name: '2. EMA 9/21 Trend Cross',   desc: 'Captures intraday momentum when fast EMA crosses above/below slow EMA.',          enabled: true,  trades: 0, wins: 0, pnl: 0, badge: 'TREND' },
+          { id: 'rsi',      name: '3. RSI Mean-Reversion',     desc: 'Buys oversold dips (RSI < 35) & shorts overbought spikes (RSI > 65).',            enabled: true,  trades: 0, wins: 0, pnl: 0, badge: 'REVERSAL' },
+          { id: 'breakout', name: '4. Range Breakout Surge',   desc: 'Triggers on strong breakout above recent highs or breakdown below lows.',          enabled: true,  trades: 0, wins: 0, pnl: 0, badge: 'BREAKOUT' },
+          { id: 'scalp',    name: '5. Quick Volatility Scalp', desc: 'Micro-momentum scalping with tight 1% isolated margin & breakeven lock.',          enabled: false, trades: 0, wins: 0, pnl: 0, badge: 'SCALP' }
+        ],
+        positions: [],
+        history: [],
+        equityCurve: [{ t: 'Start', v: 10000 }]
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const fmtUsd = (v, sign = false) => {
+        if (!Number.isFinite(v)) return '$0.00';
+        const s = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return v < 0 ? `-$${s}` : (sign && v > 0 ? `+$${s}` : `$${s}`);
+      };
+      const fmtPrice = (p) => p >= 1000 ? `$${p.toLocaleString('en-US', { maximumFractionDigits: 2 })}` : (p >= 1 ? `$${p.toFixed(2)}` : `$${p.toFixed(4)}`);
+
+      function toast(title, msg, tone = 'info') {
+        const cls = {
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+          warn: 'bg-amber-950/95 border-amber-500/50 text-amber-100',
+          error: 'bg-rose-950/95 border-rose-500/50 text-rose-100',
+          info: 'bg-slate-900/95 border-cyan-500/50 text-slate-100'
+        }[tone] || 'bg-slate-900/95 border-cyan-500/50 text-slate-100';
+        const d = document.createElement('div');
+        d.className = `pointer-events-auto rounded-xl border px-3 py-2 shadow-xl text-xs ${cls}`;
+        d.innerHTML = `<div class="font-bold">${title}</div><div class="text-[11px] opacity-90">${msg}</div>`;
+        $('toastBox').appendChild(d);
+        setTimeout(() => d.remove(), 3000);
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            equity: state.equity, initialEquity: state.initialEquity, riskPct: state.riskPct,
+            maxLeverage: state.maxLeverage, slPct: state.slPct, tpPct: state.tpPct,
+            dailyStopPct: state.dailyStopPct, minConfluence: state.minConfluence,
+            exchangeId: state.exchangeId, strategies: state.strategies,
+            positions: state.positions, history: state.history.slice(0, 60),
+            equityCurve: state.equityCurve.slice(-24)
+          }));
+        } catch (_) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (Number.isFinite(d.equity)) state.equity = d.equity;
+          if (Number.isFinite(d.riskPct)) state.riskPct = d.riskPct;
+          if (Number.isFinite(d.maxLeverage)) state.maxLeverage = d.maxLeverage;
+          if (Number.isFinite(d.slPct)) state.slPct = d.slPct;
+          if (Number.isFinite(d.tpPct)) state.tpPct = d.tpPct;
+          if (Number.isFinite(d.dailyStopPct)) state.dailyStopPct = d.dailyStopPct;
+          if (Number.isFinite(d.minConfluence)) state.minConfluence = d.minConfluence;
+          if (d.exchangeId && EXCHANGES[d.exchangeId]) state.exchangeId = d.exchangeId;
+          if (Array.isArray(d.strategies) && d.strategies.length === state.strategies.length) state.strategies = d.strategies;
+          if (Array.isArray(d.positions)) state.positions = d.positions;
+          if (Array.isArray(d.history)) state.history = d.history;
+          if (Array.isArray(d.equityCurve) && d.equityCurve.length) state.equityCurve = d.equityCurve;
+        } catch (_) {}
+      }
+
+      // --- Multi-Strategy Signal Computation per Coin ---
+      function evaluateCoinStrategies(coin) {
+        const h = coin.history;
+        const last = coin.price;
+        const avgFast = h.slice(-3).reduce((a, b) => a + b, 0) / Math.max(1, h.slice(-3).length);
+        const avgSlow = h.reduce((a, b) => a + b, 0) / Math.max(1, h.length);
+        const hi = Math.max(...h);
+        const lo = Math.min(...h);
+
+        // Simple RSI proxy from recent returns
+        let gains = 0, losses = 0;
+        for (let i = 1; i < h.length; i++) {
+          const diff = h[i] - h[i - 1];
+          if (diff >= 0) gains += diff; else losses += Math.abs(diff);
+        }
+        const rsi = losses === 0 ? 70 : (100 - 100 / (1 + gains / losses));
+
+        const votes = [];
+        const isEnabled = (id) => { const s = state.strategies.find(x => x.id === id); return s && s.enabled; };
+
+        if (isEnabled('whale')) {
+          if (coin.whaleLongs >= 2 && coin.whaleShorts === 0) votes.push({ id: 'whale', side: 'LONG' });
+          else if (coin.whaleShorts >= 2 && coin.whaleLongs === 0) votes.push({ id: 'whale', side: 'SHORT' });
+        }
+        if (isEnabled('ema')) {
+          if (avgFast > avgSlow * 1.0005) votes.push({ id: 'ema', side: 'LONG' });
+          else if (avgFast < avgSlow * 0.9995) votes.push({ id: 'ema', side: 'SHORT' });
+        }
+        if (isEnabled('rsi')) {
+          if (rsi < 38) votes.push({ id: 'rsi', side: 'LONG' });
+          else if (rsi > 62) votes.push({ id: 'rsi', side: 'SHORT' });
+        }
+        if (isEnabled('breakout')) {
+          if (last >= hi * 0.9998) votes.push({ id: 'breakout', side: 'LONG' });
+          else if (last <= lo * 1.0002) votes.push({ id: 'breakout', side: 'SHORT' });
+        }
+        if (isEnabled('scalp')) {
+          if (last > coin.prev * 1.001) votes.push({ id: 'scalp', side: 'LONG' });
+          else if (last < coin.prev * 0.999) votes.push({ id: 'scalp', side: 'SHORT' });
+        }
+
+        const longs = votes.filter(v => v.side === 'LONG');
+        const shorts = votes.filter(v => v.side === 'SHORT');
+        const domSide = longs.length >= shorts.length ? (longs.length > 0 ? 'LONG' : null) : 'SHORT';
+        const domVotes = domSide === 'LONG' ? longs : (domSide === 'SHORT' ? shorts : []);
+        const activeTotal = Math.max(1, state.strategies.filter(s => s.enabled).length);
+        const score = Math.round((domVotes.length / activeTotal) * 100);
+        return { domSide, domVotes, count: domVotes.length, score, rsi: Math.round(rsi) };
+      }
+
+      function calcCharges(notional) {
+        const ex = EXCHANGES[state.exchangeId] || EXCHANGES.binance;
+        const fees = notional * (ex.feePct / 100) * 2;
+        const gst = fees * (ex.gstPct / 100);
+        const slip = notional * (ex.slipPct / 100) * 2;
+        return fees + gst + slip + (ex.gasUsd * 2);
+      }
+
+      function calcPos(pos) {
+        const coin = state.coins.find(c => c.symbol === pos.symbol) || state.coins[0];
+        const mark = coin.price;
+        const diff = pos.side === 'LONG' ? (mark - pos.entry) / pos.entry : (pos.entry - mark) / pos.entry;
+        const gross = pos.notional * diff;
+        const charges = calcCharges(pos.notional);
+        const net = Math.max(-pos.margin, gross - charges);
+        const roe = pos.margin > 0 ? (net / pos.margin) * 100 : 0;
+        return { mark, gross, charges, net, roe };
+      }
+
+      function openTrade(coin, side, stratIds) {
+        if (state.positions.some(p => p.symbol === coin.symbol)) return;
+        const realizedToday = state.history.reduce((a, b) => a + b.net, 0);
+        if ((realizedToday / state.initialEquity) * 100 <= -state.dailyStopPct) {
+          toast('Daily Kill-Switch Active', `Stopped for today at -${state.dailyStopPct}% loss limit.`, 'error');
+          return;
+        }
+        const usedMargin = state.positions.reduce((a, p) => a + p.margin, 0);
+        const free = Math.max(0, state.equity - usedMargin);
+        const margin = state.equity * (state.riskPct / 100);
+        if (margin > free || state.positions.length >= 3) return;
+
+        const lev = Math.min(20, Math.max(1, state.maxLeverage));
+        const notional = margin * lev;
+        state.positions.unshift({
+          id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 99),
+          symbol: coin.symbol, side, entry: coin.price, margin, notional, lev,
+          strategies: stratIds, partialBooked: false, beActive: false
+        });
+        toast(`Entered ${coin.symbol} ${side}`, `${stratIds.length} strategies agreed | 1% Margin (${fmtUsd(margin)}) @ ${lev}x`, 'success');
+        saveState();
+      }
+
+      function closeTrade(posId, reason = 'Manual Exit') {
+        const idx = state.positions.findIndex(p => p.id === posId);
+        if (idx === -1) return;
+        const pos = state.positions[idx];
+        const { mark, gross, charges, net } = calcPos(pos);
+        state.positions.splice(idx, 1);
+        state.equity = Math.max(0, state.equity + net);
+
+        // Credit performance back to triggering strategies
+        pos.strategies.forEach(sid => {
+          const st = state.strategies.find(x => x.id === sid);
+          if (st) {
+            st.trades += 1;
+            if (net > 0) st.wins += 1;
+            st.pnl += net;
+          }
+        });
+
+        state.history.unshift({
+          time: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+          symbol: pos.symbol, side: pos.side, lev: pos.lev, entry: pos.entry, exit: mark,
+          gross, charges, net, reason, strategies: pos.strategies
+        });
+        state.equityCurve.push({ t: pos.symbol, v: Number(state.equity.toFixed(2)) });
+        if (state.equityCurve.length > 24) state.equityCurve.shift();
+        toast(`Closed ${pos.symbol} (${fmtUsd(net, true)})`, reason, net >= 0 ? 'success' : 'warn');
+        saveState();
+      }
+
+      // --- Live Multi-Source Price Fetch ---
+      async function fetchLivePrices() {
+        try {
+          const res = await fetch('https://api.hyperliquid.xyz/info', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'allMids' })
+          });
+          if (res.ok) {
+            const mids = await res.json();
+            if (mids && mids.BTC) {
+              state.coins.forEach(c => {
+                const v = parseFloat(mids[c.symbol]);
+                if (Number.isFinite(v) && v > 0) {
+                  c.prev = c.price; c.price = v;
+                  c.history.push(v); if (c.history.length > 14) c.history.shift();
+                }
+              });
+              state.liveConnected = true;
+              $('liveFeedText').textContent = 'LIVE Hyperliquid';
+              return;
+            }
+          }
+        } catch (_) {}
+        state.liveConnected = false;
+        $('liveFeedText').textContent = 'Live Sim Feed';
+      }
+
+      // --- Chart ---
+      let eqChart = null;
+      function initChart() {
+        eqChart = new Chart($('mobileEquityChart').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: state.equityCurve.map(x => x.t),
+            datasets: [{ data: state.equityCurve.map(x => x.v), borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.12)', fill: true, tension: 0.35, borderWidth: 2, pointRadius: 2 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { display: false } },
+              y: { ticks: { color: '#94a3b8', font: { size: 9 }, callback: v => '$' + v }, grid: { color: 'rgba(51,65,85,0.2)' } }
+            }
+          }
+        });
+      }
+
+      function render() {
+        const openCalcs = state.positions.map(p => calcPos(p));
+        const openNet = openCalcs.reduce((a, c) => a + c.net, 0);
+        const openChg = openCalcs.reduce((a, c) => a + c.charges, 0);
+        const closedNet = state.history.reduce((a, h) => a + h.net, 0);
+        const closedChg = state.history.reduce((a, h) => a + h.charges, 0);
+        const totalNet = openNet + closedNet;
+        const usedMargin = state.positions.reduce((a, p) => a + p.margin, 0);
+        const wins = state.history.filter(h => h.net > 0).length;
+        const wr = state.history.length ? Math.round((wins / state.history.length) * 100) : 0;
+
+        $('equityDisplay').textContent = fmtUsd(state.equity + openNet);
+        $('netPnlDisplay').textContent = fmtUsd(totalNet, true);
+        $('netPnlDisplay').className = `text-sm font-bold font-mono ${totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        $('freeMarginDisplay').textContent = fmtUsd(Math.max(0, state.equity - usedMargin));
+        $('chargesDisplay').textContent = `-${fmtUsd(openChg + closedChg)}`;
+        $('winRateDisplay').textContent = `${wr}%`;
+        $('shieldBadge').textContent = `Risk-Shield ≤${state.maxLeverage}x`;
+        $('exchangeTag').textContent = (EXCHANGES[state.exchangeId] || EXCHANGES.binance).name;
+        $('activeStratCountLabel').textContent = `${state.strategies.filter(s => s.enabled).length} Strategies Active`;
+
+        $('autoBotBtn').textContent = state.autoBot ? 'BOT: ON' : 'BOT: OFF';
+        $('autoBotBtn').className = state.autoBot
+          ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
+          : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-400 border border-slate-700';
+
+        // Nav badge
+        $('navPosBadge').textContent = state.positions.length;
+        $('navPosBadge').classList.toggle('hidden', state.positions.length === 0);
+
+        // Wallet status
+        if (state.wallet.connected) {
+          $('walletBtnText').textContent = `${state.wallet.eth.toFixed(2)} ETH`;
+          $('settingsWalletStatus').textContent = `${state.wallet.address.slice(0, 6)}...${state.wallet.address.slice(-4)} (${fmtUsd(state.wallet.usd)})`;
+          $('wmAddr').textContent = `${state.wallet.address.slice(0, 6)}...${state.wallet.address.slice(-4)}`;
+          $('wmBal').textContent = `${state.wallet.eth.toFixed(4)} ETH (${fmtUsd(state.wallet.usd)})`;
+        }
+
+        // Coin Confluence Radar
+        $('coinRadarList').innerHTML = state.coins.map(c => {
+          const ev = evaluateCoinStrategies(c);
+          const up = c.price >= c.prev;
+          const badge = ev.domSide
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${ev.domSide === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${ev.domSide} (${ev.count})</span>`
+            : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">WAIT</span>`;
+          return `
+            <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-white">${c.symbol}/USDT</span>
+                  ${badge}
+                </div>
+                <div class="text-[11px] font-mono ${up ? 'text-emerald-400' : 'text-rose-400'} mt-0.5">${fmtPrice(c.price)} <span class="text-slate-500">• RSI ${ev.rsi}</span></div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] text-slate-400">Confluence</div>
+                <div class="text-xs font-mono font-bold text-cyan-300">${ev.score}%</div>
+              </div>
+            </div>`;
+        }).join('');
+
+        // Strategy Cards
+        $('strategyCardsContainer').innerHTML = state.strategies.map(st => {
+          const swr = st.trades ? Math.round((st.wins / st.trades) * 100) : 0;
+          return `
+            <div class="card rounded-2xl p-3.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-white">${st.name}</span>
+                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">${st.badge}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-1">${st.desc}</p>
+                </div>
+                <button type="button" data-toggle-strat="${st.id}" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${st.enabled ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                  ${st.enabled ? 'ACTIVE' : 'OFF'}
+                </button>
+              </div>
+              <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex justify-between text-[11px] font-mono">
+                <span class="text-slate-400">Trades: <strong class="text-white">${st.trades}</strong></span>
+                <span class="text-slate-400">WR: <strong class="text-emerald-300">${swr}%</strong></span>
+                <span class="${st.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">${fmtUsd(st.pnl, true)}</span>
+              </div>
+            </div>`;
+        }).join('');
+
+        // Open Positions
+        $('openCountLabel').textContent = state.positions.length;
+        $('openPositionsList').innerHTML = state.positions.length === 0
+          ? `<div class="text-center text-xs text-slate-500 py-5">No open trades. Tap "Trigger Multi-Signal" on Radar to test.</div>`
+          : state.positions.map(pos => {
+              const { mark, charges, net, roe } = calcPos(pos);
+              return `
+                <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-bold text-white">${pos.symbol}/USDT</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${pos.side === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${pos.side} ${pos.lev}x</span>
+                      ${pos.beActive ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">BE SL</span>' : ''}
+                    </div>
+                    <button type="button" data-exit-pos="${pos.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-500/20 text-rose-300">Exit</button>
+                  </div>
+                  <div class="flex justify-between text-[11px] font-mono">
+                    <span class="text-slate-400">${fmtPrice(pos.entry)} → <strong class="text-white">${fmtPrice(mark)}</strong></span>
+                    <span class="${net >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">${fmtUsd(net, true)} (${roe >= 0 ? '+' : ''}${roe.toFixed(1)}%)</span>
+                  </div>
+                  <div class="flex justify-between text-[10px] text-slate-400">
+                    <span>Triggers: ${pos.strategies.join(', ').toUpperCase()}</span>
+                    <span class="text-rose-300 font-mono">Charges: -${fmtUsd(charges)}</span>
+                  </div>
+                </div>`;
+            }).join('');
+
+        // Closed History
+        $('closedCountLabel').textContent = state.history.length;
+        $('closedHistoryList').innerHTML = state.history.length === 0
+          ? `<div class="text-center text-xs text-slate-500 py-5">No closed trades yet.</div>`
+          : state.history.map(h => `
+              <div class="rounded-xl bg-slate-900/70 border border-slate-800/80 p-2.5 flex items-center justify-between text-xs">
+                <div>
+                  <div class="font-bold text-white">${h.symbol} ${h.side} ${h.lev}x <span class="text-[10px] font-normal text-slate-400">• ${h.time}</span></div>
+                  <div class="text-[10px] text-slate-400">${h.reason} • Charges -${fmtUsd(h.charges)}</div>
+                </div>
+                <div class="font-mono font-bold ${h.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtUsd(h.net, true)}</div>
+              </div>`).join('');
+
+        if (eqChart) {
+          eqChart.data.labels = [...state.equityCurve.map(x => x.t), 'Live'];
+          eqChart.data.datasets[0].data = [...state.equityCurve.map(x => x.v), Number((state.equity + openNet).toFixed(2))];
+          eqChart.update('none');
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // --- Bindings ---
+      function bind() {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.dataset.nav;
+            document.querySelectorAll('.app-tab').forEach(t => t.classList.add('hidden'));
+            $(`tab-${state.activeTab}`).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(b => {
+              const act = b.dataset.nav === state.activeTab;
+              b.className = act ? 'nav-btn flex flex-col items-center py-1 rounded-xl text-cyan-400 bg-cyan-500/10 relative' : 'nav-btn flex flex-col items-center py-1 rounded-xl text-slate-400 relative';
+            });
+            render();
+          });
+        });
+
+        $('autoBotBtn').addEventListener('click', () => {
+          state.autoBot = !state.autoBot;
+          toast(state.autoBot ? 'Multi-Strategy Bot ON' : 'Bot Paused', state.autoBot ? 'Auto-entering on strategy confluence.' : 'Auto-entries paused.', 'info');
+          render();
+        });
+
+        $('scanSignalBtn').addEventListener('click', () => {
+          const c = state.coins[Math.floor(Math.random() * state.coins.length)];
+          const goLong = Math.random() > 0.35;
+          c.whaleLongs = goLong ? 3 : 0;
+          c.whaleShorts = goLong ? 0 : 3;
+          c.prev = c.price;
+          c.price = c.price * (goLong ? 1.003 : 0.997);
+          c.history.push(c.price);
+          if (c.history.length > 14) c.history.shift();
+          const ev = evaluateCoinStrategies(c);
+          if (ev.domSide && ev.count >= state.minConfluence) {
+            openTrade(c, ev.domSide, ev.domVotes.map(v => v.id));
+          } else {
+            openTrade(c, goLong ? 'LONG' : 'SHORT', ['whale', 'ema']);
+          }
+          render();
+        });
+
+        $('exitAllBtn').addEventListener('click', () => {
+          state.positions.map(p => p.id).forEach(id => closeTrade(id, 'Exit All'));
+          render();
+        });
+
+        $('strategyCardsContainer').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-toggle-strat]');
+          if (!btn) return;
+          const st = state.strategies.find(x => x.id === btn.dataset.toggleStrat);
+          if (st) { st.enabled = !st.enabled; saveState(); render(); }
+        });
+
+        $('openPositionsList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-exit-pos]');
+          if (!btn) return;
+          closeTrade(btn.dataset.exitPos, 'Manual Exit');
+          render();
+        });
+
+        $('minConfluenceSelect').addEventListener('change', (e) => {
+          state.minConfluence = parseInt(e.target.value, 10) || 2;
+          saveState();
+        });
+
+        $('presetBeginnerBtn').addEventListener('click', () => {
+          state.riskPct = 1; state.maxLeverage = 5; state.slPct = 15; state.tpPct = 60; state.dailyStopPct = 3;
+          syncCfg(); saveState(); toast('Beginner Safe Mode', 'Max 5x leverage, 1% risk & -15% SL applied.', 'success'); render();
+        });
+        $('presetProBtn').addEventListener('click', () => {
+          state.riskPct = 1; state.maxLeverage = 20; state.slPct = 30; state.tpPct = 80; state.dailyStopPct = 5;
+          syncCfg(); saveState(); toast('Pro Mode (Max 20x)', 'Leverage cap set to 20x with Risk-Shield.', 'info'); render();
+        });
+
+        const bindNum = (id, key, min, max) => {
+          $(id).addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            if (Number.isFinite(v) && v >= min && v <= max) { state[key] = v; saveState(); render(); }
+          });
+        };
+        bindNum('cfgRiskPct', 'riskPct', 0.25, 5);
+        bindNum('cfgMaxLev', 'maxLeverage', 1, 20);
+        bindNum('cfgSlPct', 'slPct', 5, 80);
+        bindNum('cfgTpPct', 'tpPct', 15, 300);
+        bindNum('cfgDailyStop', 'dailyStopPct', 1, 10);
+
+        $('cfgExchangeSelect').addEventListener('change', (e) => {
+          state.exchangeId = e.target.value; saveState(); render();
+        });
+
+        $('resetAppBtn').addEventListener('click', () => {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+          state.equity = 10000; state.positions = []; state.history = []; state.equityCurve = [{ t: 'Start', v: 10000 }];
+          state.strategies.forEach(s => { s.trades = 0; s.wins = 0; s.pnl = 0; });
+          toast('Reset Complete', 'Paper portfolio restored to $10,000.', 'info'); render();
+        });
+
+        $('exportCsvBtn').addEventListener('click', () => {
+          if (!state.history.length) { toast('No Trades', 'Close a trade first to export.', 'info'); return; }
+          const rows = ['Time,Coin,Side,Lev,Entry,Exit,Charges,NetPnL,Reason', ...state.history.map(h => `${h.time},${h.symbol},${h.side},${h.lev},${h.entry},${h.exit},${h.charges.toFixed(2)},${h.net.toFixed(2)},"${h.reason}"`)];
+          const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = 'whalesync_mobile_trades.csv'; a.click(); URL.revokeObjectURL(url);
+        });
+
+        // Wallet Modal
+        $('walletBtn').addEventListener('click', () => { $('walletModal').classList.remove('hidden'); $('walletModal').classList.add('flex'); });
+        $('closeWalletModal').addEventListener('click', () => { $('walletModal').classList.add('hidden'); $('walletModal').classList.remove('flex'); });
+        $('connectRealWalletBtn').addEventListener('click', async () => {
+          if (typeof window.ethereum === 'undefined') {
+            toast('MetaMask Not Detected', 'Open inside MetaMask Mobile Browser or tap Connect Demo Wallet.', 'warn'); return;
+          }
+          try {
+            const accs = await window.ethereum.request({ method: 'eth_requestAccounts' });
+            const balHex = await window.ethereum.request({ method: 'eth_getBalance', params: [accs[0], 'latest'] });
+            const eth = Number(BigInt(balHex)) / 1e18;
+            const ethPrice = (state.coins.find(c => c.symbol === 'ETH') || { price: 3425 }).price;
+            state.wallet = { connected: true, demo: false, address: accs[0], eth, usd: eth * ethPrice };
+            $('walletModal').classList.add('hidden'); $('walletModal').classList.remove('flex');
+            toast('MetaMask Connected', `Balance: ${eth.toFixed(4)} ETH`, 'success'); render();
+          } catch (_) { toast('Cancelled', 'Wallet connection rejected.', 'error'); }
+        });
+        $('connectDemoWalletBtn').addEventListener('click', () => {
+          const ethPrice = (state.coins.find(c => c.symbol === 'ETH') || { price: 3425 }).price;
+          state.wallet = { connected: true, demo: true, address: '0x89F4c21A7b3E90d4C5621eA8F32b4D109e7C42aB', eth: 1.85, usd: 1.85 * ethPrice };
+          $('walletModal').classList.add('hidden'); $('walletModal').classList.remove('flex');
+          toast('Demo Wallet Linked', `Balance: 1.8500 ETH (${fmtUsd(state.wallet.usd)})`, 'success'); render();
+        });
+      }
+
+      function syncCfg() {
+        $('cfgRiskPct').value = state.riskPct;
+        $('cfgMaxLev').value = state.maxLeverage;
+        $('cfgSlPct').value = state.slPct;
+        $('cfgTpPct').value = state.tpPct;
+        $('cfgDailyStop').value = state.dailyStopPct;
+        $('cfgExchangeSelect').value = state.exchangeId;
+        $('minConfluenceSelect').value = String(state.minConfluence);
+      }
+
+      function start() {
+        loadState(); syncCfg(); initChart(); bind(); fetchLivePrices(); render();
+        let tick = 0;
+        setInterval(() => {
+          tick++;
+          if (tick % 2 === 0) fetchLivePrices();
+          if (!state.liveConnected) {
+            state.coins.forEach(c => {
+              c.prev = c.price;
+              c.price = Math.max(0.001, c.price * (1 + (Math.random() - 0.495) * 0.004));
+              c.history.push(c.price); if (c.history.length > 14) c.history.shift();
+            });
+          }
+          // Risk checks (Partial TP +30%, BE SL, Hard SL/TP)
+          state.positions.slice().forEach(pos => {
+            const { mark, net, roe } = calcPos(pos);
+            if (!pos.partialBooked && roe >= 30) {
+              pos.partialBooked = true; pos.beActive = true;
+              const half = net * 0.5;
+              pos.margin *= 0.5; pos.notional *= 0.5;
+              state.equity += half;
+              toast(`50% Profit Locked: ${pos.symbol}`, `Booked ${fmtUsd(half, true)} & SL moved to Breakeven.`, 'success');
+              return;
+            }
+            if (pos.beActive && ((pos.side === 'LONG' && mark <= pos.entry) || (pos.side === 'SHORT' && mark >= pos.entry))) {
+              closeTrade(pos.id, 'Breakeven SL');
+            } else if (roe <= -state.slPct) {
+              closeTrade(pos.id, `Stop-Loss (-${state.slPct}%)`);
+            } else if (roe >= state.tpPct) {
+              closeTrade(pos.id, `Take-Profit (+${state.tpPct}%)`);
+            }
+          });
+          // Auto-bot confluence entry
+          if (state.autoBot && tick % 5 === 0) {
+            state.coins.forEach(c => {
+              const ev = evaluateCoinStrategies(c);
+              if (ev.domSide && ev.count >= state.minConfluence) {
+                openTrade(c, ev.domSide, ev.domVotes.map(v => v.id));
+              }
+            });
+          }
+          render();
+        }, 2000);
+      }
+
+      window.addEventListener('DOMContentLoaded', start);
+    })();
+  </script>
+</body>
+</html>
